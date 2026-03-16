@@ -1,0 +1,36 @@
+# GitLab Container Scanning (official template)
+# Scans pushed image from registry for Security Dashboard integration
+# Runs after image push, non-blocking for dashboard visibility only
+include:
+  - template: Security/Container-Scanning.gitlab-ci.yml
+
+container_scanning:
+  stage: push-to-registry
+  needs: 
+    - job: release-image-on-tag
+      optional: true
+    - job: release-image-on-main
+      optional: true
+  dependencies: []
+  retry:
+    max: 2
+    when: [always]
+  before_script:
+    - |
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        export CS_IMAGE="$CI_REGISTRY_IMAGE:$CI_COMMIT_TAG"
+      else
+        export CS_IMAGE="$CI_REGISTRY_IMAGE:$CI_DEFAULT_BRANCH"
+      fi
+  variables:
+    CS_REGISTRY_USER: "$CI_REGISTRY_USER"
+    CS_REGISTRY_PASSWORD: "$CI_REGISTRY_PASSWORD"
+    CS_REGISTRY: "$CI_REGISTRY"
+    TRIVY_CACHE_DIR: ".trivycache/"
+  cache:
+    paths:
+      - .trivycache/
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
+  allow_failure: true

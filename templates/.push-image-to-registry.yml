@@ -1,0 +1,73 @@
+# -----------------------------------------------------------
+# Registry: load image.tar and push on tag
+# -----------------------------------------------------------
+release-image-on-tag:
+  stage: push-to-registry
+  image: public.ecr.aws/docker/library/docker:25.0.5-cli
+  services:
+    - public.ecr.aws/docker/library/docker:25.0.5-dind
+  needs: 
+    - job: build-image
+      artifacts: true
+  variables:
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_DRIVER: overlay2
+    DOCKER_BUILDKIT: "1"
+  script:
+    - |
+      echo "Waiting for Docker daemon..."
+      for i in $(seq 1 15); do
+        if docker info >/dev/null 2>&1; then
+          echo "Docker daemon is ready"
+          break
+        fi
+        if [ $i -eq 15 ]; then
+          echo "Docker daemon failed to start within 30 seconds"
+          exit 1
+        fi
+        echo "Attempt $i/15 - waiting 2s..."
+        sleep 2
+      done
+    - docker load -i image.tar
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" "$CI_REGISTRY_IMAGE:$CI_COMMIT_TAG"
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_TAG"
+  rules:
+    - if: '$CI_COMMIT_TAG'
+
+# -----------------------------------------------------------
+# Registry: load image.tar and push on main branch
+# -----------------------------------------------------------
+release-image-on-main:
+  stage: push-to-registry
+  image: public.ecr.aws/docker/library/docker:25.0.5-cli
+  services:
+    - public.ecr.aws/docker/library/docker:25.0.5-dind
+  needs: 
+    - job: build-image
+      artifacts: true
+  variables:
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_DRIVER: overlay2
+    DOCKER_BUILDKIT: "1"
+  script:
+    - |
+      echo "Waiting for Docker daemon..."
+      for i in $(seq 1 15); do
+        if docker info >/dev/null 2>&1; then
+          echo "Docker daemon is ready"
+          break
+        fi
+        if [ $i -eq 15 ]; then
+          echo "Docker daemon failed to start within 30 seconds"
+          exit 1
+        fi
+        echo "Attempt $i/15 - waiting 2s..."
+        sleep 2
+      done
+    - docker load -i image.tar
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" "$CI_REGISTRY_IMAGE:main"
+    - docker push "$CI_REGISTRY_IMAGE:main"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'

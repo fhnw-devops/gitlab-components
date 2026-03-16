@@ -1,0 +1,18 @@
+# Erstellt Software Bill of Materials (SBOM)
+sbom_generation_job:
+  stage: analysis
+  rules:
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+    - when: never
+  image:
+    name: public.ecr.aws/aquasecurity/trivy:latest
+    entrypoint: [""]
+  script:
+    - echo "Generiere SBOM aus Sourcecode..."
+    # Generiert SBOM im CycloneDX-Format
+    - trivy fs --format cyclonedx --output sbom-source.cdx.json .
+    - 'echo "SBOM erstellt: sbom-source.cdx.json"'
+  artifacts:
+    paths:
+      - sbom-source.cdx.json
+    expire_in: 1 week

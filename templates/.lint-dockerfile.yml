@@ -1,0 +1,15 @@
+# ---------------------------------------
+# Lint Dockerfile with Hadolint
+# ---------------------------------------
+lint_dockerfile:
+  stage: lint
+  image: 
+    name: ghcr.io/hadolint/hadolint:latest-alpine@sha256:7aba693c1442eb31c0b015c129697cb3b6cb7da589d85c7562f9deb435a6657c
+    entrypoint: [""]
+  retry:
+    max: 2
+    when: [always]
+  script:
+    - hadolint --failure-threshold error Dockerfile
+  rules:
+    - if: '$CI_COMMIT_BRANCH || $CI_COMMIT_TAG'

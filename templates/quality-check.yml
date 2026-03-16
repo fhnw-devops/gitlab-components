@@ -1,0 +1,14 @@
+# Prüft Code-Qualität mit statischer Analyse
+src_code_quality_check_job:
+  stage: analysis
+  rules:
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+    - when: never
+  image: public.ecr.aws/docker/library/maven:3.9.6-eclipse-temurin-21
+  cache:
+    paths:
+      - .m2/repository # Cached Maven-Dependencies zwischen Runs
+  script:
+    - echo "Starte PMD/Checkstyle Code-Analyse..."
+    - mvn --batch-mode checkstyle:check -DskipTests
+    - echo "Code Quality Check abgeschlossen."

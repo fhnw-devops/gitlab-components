@@ -1,0 +1,15 @@
+# Trigger Renovate pipeline after successful image release
+# Runs dependency update bot after new version is published
+trigger-renovate:
+  stage: renovate-trigger
+  trigger:
+    project: spd/module/devops/hs25/hs25-group10/renovate
+    branch: main
+    strategy: depend
+  rules:
+    - if: '$CI_COMMIT_TAG'
+      needs:
+        - job: release-image-on-tag
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      needs:
+        - job: release-image-on-main

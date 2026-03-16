@@ -1,0 +1,48 @@
+# Filesystem vulnerability scan with Trivy
+# Scans source code for HIGH and CRITICAL vulnerabilities
+scan-fs:
+  stage: scan-fs
+  image:
+    name: public.ecr.aws/aquasecurity/trivy:latest@sha256:a93fd67162843c0f749002af9245fe9a2e5edc41445bd71d3949c803e95ef05b
+    entrypoint: [""]
+  variables:
+    TRIVY_NO_PROGRESS: "true"
+    TRIVY_CACHE_DIR: ".trivycache/"
+  retry:
+    max: 2
+    when:
+      - script_failure
+  script:
+    - trivy fs . --severity HIGH,CRITICAL --exit-code 1
+  cache:
+    paths:
+      - .trivycache/
+  rules:
+    - if: '$CI_COMMIT_BRANCH || $CI_COMMIT_TAG'
+  allow_failure: false # Fails pipeline on HIGH/CRITICAL vulnerabilities
+
+
+# SBOM Generation (CycloneDX via Syft)
+# Creates software bill of materials for dependency tracking
+sbom-cyclonedx:
+  stage: scan-fs
+  image:
+    name: public.ecr.aws/aquasecurity/trivy:latest@sha256:a93fd67162843c0f749002af9245fe9a2e5edc41445bd71d3949c803e95ef05b
+    entrypoint: [""]
+  retry:
+    max: 2
+    when:
+      - script_failure
+  script:
+    - trivy fs --format cyclonedx --output sbom.cdx.json .
+  artifacts:
+    when: always
+    paths:
+      - sbom.cdx.json
+    reports:
+      cyclonedx:
+        - sbom.cdx.json
+    expire_in: 30 days
+  rules:
+    - if: '$CI_COMMIT_BRANCH || $CI_COMMIT_TAG'
+  allow_failure: true # Non-blocking, informational only

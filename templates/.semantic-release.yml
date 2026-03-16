@@ -1,0 +1,37 @@
+# Semantic Release: automated versioning and changelog
+# Uses python-semantic-release to create tags based on commit messages
+# Triggered by: Commit message starting with [release]
+semantic-release:
+  stage: semantic-release
+  image: public.ecr.aws/docker/library/python:3.13-slim@sha256:05b118ecc93ea09e30569706568fb251c71b77d2a3908d338b77be033e162b59
+  retry:
+  retry:
+    max: 2
+    when: [always]
+  before_script:
+    - apt-get update && apt-get install -y git
+    - pip install python-semantic-release
+    - git config user.name "semantic-release"
+    - git config user.email "semantic-release@gitlab.com"
+    - git checkout -B "${CI_COMMIT_REF_NAME}" "${CI_COMMIT_SHA}"
+    # Use GITLAB_TOKEN to ensure tag pushes trigger pipelines
+    - git remote set-url origin "https://oauth2:${GITLAB_TOKEN}@${CI_SERVER_HOST#https://}/${CI_PROJECT_PATH}.git"
+  script:
+    # Run semantic-release to create version, changelog, and tag
+    # --skip-build: No build artifacts needed
+    # --no-vcs-release: Don't create GitLab Release (only changelog and tags)
+    - semantic-release version --skip-build --no-vcs-release
+    # Push changes and tags back to repository
+    # -o ci.skip: Skip pipeline for the commit (we only want tag pipeline)
+    - git push origin ${CI_COMMIT_REF_NAME}
+    # Push tags separately to trigger tag pipeline
+    - git push origin --tags
+  rules:
+    # Trigger on commit message containing [release]
+    - if: '$CI_COMMIT_MESSAGE =~ /\[release\]/'
+      when: on_success
+    # Never run otherwise
+    - when: never
+  variables:
+    GIT_STRATEGY: clone
+    GIT_DEPTH: 0  # Full history needed for semantic-release to analyze commits

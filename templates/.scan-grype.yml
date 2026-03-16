@@ -1,0 +1,30 @@
+# -----------------------------------------------------------
+# Grype Vulnerability Scan (Secondary scanner for defense-in-depth)
+# Uses Anchore Grype with NVD + GitHub Security Advisories
+# Note: Using :debug variant as :latest is distroless (no shell for GitLab CI)
+# -----------------------------------------------------------
+scan-grype:
+  stage: scan-image
+  image:
+    name: ghcr.io/anchore/grype:debug@sha256:c64d7168231272a085d9767d02fc9f89463ac0e5704ea2c8935bf7a9922ab055
+    entrypoint: [""]
+  needs:
+    - job: build-image
+      artifacts: true
+  retry:
+    max: 2
+    when: [always]
+  script:
+    # Kaniko writes a docker-archive tarball; use the matching scheme
+    - echo "Grype Vulnerability Scan Results:"
+    - /grype docker-archive:image.tar --fail-on high --only-fixed -o table
+    - echo "Generating JSON report..."
+    - /grype docker-archive:image.tar -o json > grype-report.json || true
+  artifacts:
+    when: always
+    paths:
+      - grype-report.json
+    expire_in: 7 days
+  rules:
+    - if: '$CI_COMMIT_BRANCH || $CI_COMMIT_TAG'
+  allow_failure: false

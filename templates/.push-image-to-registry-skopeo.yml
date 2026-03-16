@@ -1,0 +1,49 @@
+# Push image.tar to registry on tag creation (Skopeo)
+# Uses daemon-less image copy from docker-archive to registry
+# Triggered by: Git tag push
+release-image-on-tag:
+  stage: push-to-registry
+  image:
+    name: quay.io/skopeo/stable:v1.20.0-immutable
+    entrypoint: [""]
+  needs: 
+    - job: build-image
+      artifacts: true
+    # Require successful vulnerability scans before pushing
+    - job: scan-image
+    - job: scan-grype
+  variables:
+    REGISTRY_AUTH_FILE: /tmp/auth.json
+  retry:
+    max: 2
+    when: [always]
+  script:
+    - echo "{\"auths\":{\"${CI_REGISTRY}\":{\"auth\":\"$(echo -n ${CI_REGISTRY_USER}:${CI_REGISTRY_PASSWORD} | base64)\"}}}" > ${REGISTRY_AUTH_FILE}
+    - skopeo copy docker-archive:image.tar docker://${CI_REGISTRY_IMAGE}:${CI_COMMIT_TAG}
+  rules:
+    - if: '$CI_COMMIT_TAG'
+
+# Push image.tar to registry on main branch (Skopeo)
+# Uses daemon-less image copy from docker-archive to registry
+# Triggered by: Push to default branch
+release-image-on-main:
+  stage: push-to-registry
+  image:
+    name: quay.io/skopeo/stable:v1.20.0-immutable
+    entrypoint: [""]
+  needs: 
+    - job: build-image
+      artifacts: true
+    # Require successful vulnerability scans before pushing
+    - job: scan-image
+    - job: scan-grype
+  variables:
+    REGISTRY_AUTH_FILE: /tmp/auth.json
+  retry:
+    max: 2
+    when: [always]
+  script:
+    - echo "{\"auths\":{\"${CI_REGISTRY}\":{\"auth\":\"$(echo -n ${CI_REGISTRY_USER}:${CI_REGISTRY_PASSWORD} | base64)\"}}}" > ${REGISTRY_AUTH_FILE}
+    - skopeo copy docker-archive:image.tar docker://${CI_REGISTRY_IMAGE}:${CI_DEFAULT_BRANCH}
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
